@@ -184,7 +184,7 @@ set_property(SOURCE serial_pads_unittest.cc PROPERTY definitions USE_SERIAL_PADS
     SOFTSERIAL_1_TX_PIN=PA2 SOFTSERIAL_1_RX_PIN=NONE SOFTSERIAL_2_TX_PIN=NONE SOFTSERIAL_2_RX_PIN=NONE)
 set_property(SOURCE mixer_battery_profile_throttle_rate_limit_unittest.cc PROPERTY depends
     "flight/mixer.c" "sensors/battery.c" "common/maths.c" "common/filter.c" "common/lulu.c")
-set_property(SOURCE mixer_battery_profile_throttle_rate_limit_unittest.cc PROPERTY definitions USE_ADC)
+set_property(SOURCE mixer_battery_profile_throttle_rate_limit_unittest.cc PROPERTY definitions USE_ADC USE_MOTOR_SRXL2)
 
 set_property(SOURCE pid_apa_iterm_update_unittest.cc PROPERTY depends
     "common/maths.c" "common/filter.c" "common/lulu.c")
@@ -239,6 +239,16 @@ set_property(SOURCE pitotmeter_failed_hw_validity_unittest.cc PROPERTY definitio
 
 set_property(SOURCE servos_swap_roll_yaw_unittest.cc PROPERTY depends
     "flight/servos.c" "common/maths.c" "common/filter.c" "common/lulu.c" "programming/logic_condition.c")
+
+set_property(SOURCE servo_autotrim_unittest.cc PROPERTY depends
+    "flight/servos.c" "common/maths.c" "common/filter.c" "common/lulu.c")
+
+set_property(SOURCE servo_tester_unittest.cc PROPERTY depends "flight/servo_tester.c")
+set_property(SOURCE servo_tester_unittest.cc PROPERTY definitions USE_SERVO_TESTER)
+
+set_property(SOURCE servo_tester_only_unittest.cc PROPERTY depends
+    "flight/servo_tester.c" "config/config_eeprom.c" "common/crc.c" "common/streambuf.c")
+set_property(SOURCE servo_tester_only_unittest.cc PROPERTY definitions USE_SERVO_TESTER SERVO_TESTER_ONLY)
 
 function(unit_test src)
     get_filename_component(basename ${src} NAME)

@@ -777,7 +777,10 @@ bool pwmMotorConfig(const timerHardware_t *timerHardware, uint8_t motorIndex, bo
         break;
     }
 
-    return (motors[motorIndex].pwmPort != NULL);
+    // A DSHOT port whose DMA could not be set up stays allocated but unconfigured and never
+    // sends a frame, so its motor would stay silent while the FC arms. Report it as a failure.
+    // The port is kept: ESC passthrough drives its pin as GPIO and does not need the DMA.
+    return motors[motorIndex].pwmPort && motors[motorIndex].pwmPort->configured;
 }
 
 // Helper function for ESC passthrough
@@ -858,6 +861,14 @@ void pwmWriteServo(uint8_t index, uint16_t value)
         servoWritePtr(index, value);
     }
 }
+
+#ifdef USE_SERVO_TESTER
+// Not through servoWritePtr: the tester leaves it unset so the mixer cannot move its pads
+void pwmWriteServoTesterPulse(uint8_t index, uint16_t value)
+{
+    pwmServoWriteStandard(index, value);
+}
+#endif
 
 void pwmWriteBeeper(bool onoffBeep)
 {

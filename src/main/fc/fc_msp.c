@@ -54,6 +54,7 @@
 #include "drivers/flash.h"
 #include "drivers/osd.h"
 #include "drivers/osd_symbols.h"
+#include "drivers/persistent.h"
 #include "drivers/pwm_mapping.h"
 #ifdef USE_PINIO
 #include "drivers/pinio.h"
@@ -84,6 +85,7 @@
 #include "flight/mixer.h"
 #include "flight/pid.h"
 #include "flight/servos.h"
+#include "flight/servo_tester.h"
 #include "flight/ez_tune.h"
 
 #include "config/config_eeprom.h"
@@ -301,6 +303,49 @@ static void mspRebootDfuFn(serialPort_t *serialPort)
     fcReboot(true);
 }
 
+#ifdef USE_SERVO_TESTER
+static void mspRebootServoTesterFn(serialPort_t *serialPort)
+{
+    UNUSED(serialPort);
+    persistentObjectWrite(PERSISTENT_OBJECT_RESET_REASON, RESET_SERVO_TESTER);
+    fcReboot(false);
+}
+
+static mspResult_e mspFcServoTesterRebootCommand(sbuf_t *src, mspPostProcessFnPtr *mspPostProcessFn)
+{
+    if (ARMING_FLAG(ARMED) || sbufBytesRemaining(src) != 0) {
+        return MSP_RESULT_ERROR;
+    }
+
+    if (mspPostProcessFn) {
+        *mspPostProcessFn = mspRebootServoTesterFn;
+    }
+
+    return MSP_RESULT_ACK;
+}
+
+static mspResult_e mspFcSetServoTesterCommand(sbuf_t *src)
+{
+    // Exact size and every entry checked first: a damaged frame moves nothing
+    if (sbufBytesRemaining(src) == 0 || sbufBytesRemaining(src) % 3 != 0) {
+        return MSP_RESULT_ERROR;
+    }
+    sbuf_t entries = *src;
+    while (sbufBytesRemaining(&entries)) {
+        const uint8_t channel = sbufReadU8(&entries);
+        if (!isServoTesterPulseValid(channel, sbufReadU16(&entries))) {
+            return MSP_RESULT_ERROR;
+        }
+    }
+    while (sbufBytesRemaining(src)) {
+        const uint8_t channel = sbufReadU8(src);
+        servoTesterSetPulse(channel, sbufReadU16(src));
+    }
+
+    return MSP_RESULT_ACK;
+}
+#endif
+
 static mspResult_e mspFcRebootCommand(sbuf_t *src, mspPostProcessFnPtr *mspPostProcessFn)
 {
     const unsigned int dataSize = sbufBytesRemaining(src);
@@ -459,11 +504,9 @@ static void mspSerializeMotorMixer(sbuf_t *dst, const motorMixer_t *m)
     sbufWriteU16(dst, constrainf(m->yaw     + 2.0f, 0.0f, 4.0f) * 1000);
 }
 
-#define MSP_SERVO_MIXER_RULE_SIZE 6
-// MSP2_INAV_SERVO_MIXER sends the rules of all mixer profiles in one reply, and sbuf writes are not bounds-checked
-STATIC_ASSERT(MAX_SERVO_RULES * MAX_MIXER_PROFILE_COUNT * MSP_SERVO_MIXER_RULE_SIZE <= MSP_PORT_OUTBUF_SIZE, servo_mixer_reply_exceeds_msp_buffer);
+STATIC_ASSERT(MSP_SERVO_MIXER_REPLY_SIZE <= MSP_PORT_OUTBUF_SIZE, servo_mixer_reply_exceeds_msp_buffer);
 #ifdef USE_MSP_OVER_TELEMETRY
-STATIC_ASSERT(MAX_SERVO_RULES * MAX_MIXER_PROFILE_COUNT * MSP_SERVO_MIXER_RULE_SIZE <= sizeof(mspTxBuffer_t), servo_mixer_reply_exceeds_msp_telemetry_buffer);
+STATIC_ASSERT(MSP_SERVO_MIXER_REPLY_SIZE <= sizeof(mspTxBuffer_t), servo_mixer_reply_exceeds_msp_telemetry_buffer);
 #endif
 
 static void mspSerializeServoMixer(sbuf_t *dst, const servoMixer_t *m)
@@ -526,6 +569,8 @@ static bool mspFcProcessOutCommand(uint16_t cmdMSP, sbuf_t *dst, mspPostProcessF
         // Bit 1: 1 iff the board supports software serial
         // Bit 2: 1 iff the board auto-detects compass mounting orientation during
         // magnetometer calibration (USE_MAG_CALIBRATION_ORIENTATION)
+        // Bit 3: 1 iff the board cannot run the servo tester, in any build
+        // Bit 4: 1 iff this build is the servo tester only
         uint8_t capabilities = 0;
 #ifdef USE_VCP
         capabilities |= 1 << 0;
@@ -535,6 +580,12 @@ static bool mspFcProcessOutCommand(uint16_t cmdMSP, sbuf_t *dst, mspPostProcessF
 #endif
 #ifdef USE_MAG_CALIBRATION_ORIENTATION
         capabilities |= 1 << 2;
+#endif
+#ifdef SERVO_TESTER_UNSUPPORTED
+        capabilities |= 1 << 3;
+#endif
+#ifdef SERVO_TESTER_ONLY
+        capabilities |= 1 << 4;
 #endif
         sbufWriteU8(dst, capabilities);
 
@@ -1743,6 +1794,18 @@ static bool mspFcProcessOutCommand(uint16_t cmdMSP, sbuf_t *dst, mspPostProcessF
         break;
 #endif
 
+#ifdef USE_SERVO_TESTER
+    case MSP2_INAV_SERVO_TESTER:
+        sbufWriteU8(dst, isServoTesterActive());
+        sbufWriteU8(dst, servoTesterGetChannelCount());
+        for (int i = 0; i < servoTesterGetChannelCount(); i++) {
+            const servoTesterChannel_t channel = servoTesterGetChannel(i);
+            sbufWriteU8(dst, channel.type);
+            sbufWriteU8(dst, channel.number);
+        }
+        break;
+#endif
+
     case MSP2_INAV_WIND:
 #ifdef USE_WIND_ESTIMATOR
         {
@@ -2271,6 +2334,7 @@ typedef struct PACKED {
 } mspSetMspRcInfo_t;
 STATIC_ASSERT(sizeof(mspSetMspRcInfo_t) == 15, mspSetMspRcInfo_t_size);
 
+#ifndef SERVO_TESTER_ONLY
 static mspResult_e mspFcProcessInCommand(uint16_t cmdMSP, sbuf_t *src)
 {
     uint8_t tmp_u8;
@@ -2620,7 +2684,14 @@ static mspResult_e mspFcProcessInCommand(uint16_t cmdMSP, sbuf_t *src)
         break;
 
     case MSP_SET_MOTOR:
+#ifdef USE_SERVO_TESTER
+        if (isServoTesterActive()) {
+            return MSP_RESULT_ERROR;
+        }
+#endif
         if (dataSize >= 8 * sizeof(uint16_t)) {
+            // An explicit motor test takes the output over from a running wizard sequence
+            motorWizardStop();
             for (int i = 0; i < 8; i++) {
                 const int16_t disarmed = sbufReadU16(src);
                 if (i < MAX_SUPPORTED_MOTORS) {
@@ -2629,6 +2700,16 @@ static mspResult_e mspFcProcessInCommand(uint16_t cmdMSP, sbuf_t *src)
             }
         } else
             return MSP_RESULT_ERROR;
+        break;
+
+    case MSP2_INAV_MOTOR_WIZARD_START:
+        if (!sbufReadU8Safe(&tmp_u8, src) || !motorWizardStart(tmp_u8)) {
+            return MSP_RESULT_ERROR;
+        }
+        break;
+
+    case MSP2_INAV_MOTOR_WIZARD_STOP:
+        motorWizardStop();
         break;
 
     case MSP_SET_SERVO_CONFIGURATION:
@@ -3950,6 +4031,11 @@ static mspResult_e mspFcProcessInCommand(uint16_t cmdMSP, sbuf_t *src)
         break;
 #endif
 
+#ifdef USE_SERVO_TESTER
+    case MSP2_INAV_SET_SERVO_TESTER:
+        return mspFcSetServoTesterCommand(src);
+#endif
+
     case MSP2_INAV_SELECT_MIXER_PROFILE:
         if (!ARMING_FLAG(ARMED) && sbufReadU8Safe(&tmp_u8, src)) {
                 setConfigMixerProfileAndWriteEEPROM(tmp_u8);
@@ -4354,6 +4440,7 @@ static mspResult_e mspFcProcessInCommand(uint16_t cmdMSP, sbuf_t *src)
     }
     return MSP_RESULT_ACK;
 }
+#endif // SERVO_TESTER_ONLY
 
 static const setting_t *mspReadSetting(sbuf_t *src)
 {
@@ -5433,10 +5520,19 @@ mspResult_e mspFcProcessCommand(mspPacket_t *cmd, mspPacket_t *reply, mspPostPro
         } else {
             ret = MSP_RESULT_ERROR;
         }
+#ifdef USE_SERVO_TESTER
+    } else if (cmdMSP == MSP2_INAV_SERVO_TESTER_REBOOT) {
+        ret = mspFcServoTesterRebootCommand(src, mspPostProcessFn);
+#endif
     } else {
+#ifdef SERVO_TESTER_ONLY
+        // Nothing but the pulses can be set: a changed setting could reach the motors
+        ret = (cmdMSP == MSP2_INAV_SET_SERVO_TESTER) ? mspFcSetServoTesterCommand(src) : MSP_RESULT_ERROR;
+#else
         if (!mspFCProcessInOutCommand(cmdMSP, dst, src, &ret)) {
             ret = mspFcProcessInCommand(cmdMSP, src);
         }
+#endif
     }
 
     // Process DONT_REPLY flag

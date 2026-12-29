@@ -301,9 +301,11 @@ static void showWelcomePage(void)
 {
     uint8_t rowIndex = PAGE_TITLE_LINE_COUNT;
 
-    tfp_sprintf(lineBuffer, "v%s (%s)", FC_VERSION_STRING, shortGitRevision);
+    // Two lines, the name is longer than the 21 characters of one
     i2c_OLED_set_line(rowIndex++);
-    i2c_OLED_send_string(lineBuffer);
+    i2c_OLED_send_string("GRUMPYS");
+    i2c_OLED_set_line(rowIndex++);
+    i2c_OLED_send_string("UNOFFICIAL BETA");
 
     i2c_OLED_set_line(rowIndex++);
     i2c_OLED_send_string(targetName);

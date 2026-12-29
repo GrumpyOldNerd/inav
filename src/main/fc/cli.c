@@ -3850,7 +3850,12 @@ static void cliMotor(char *cmdline)
         if (motor_value < PWM_RANGE_MIN || motor_value > PWM_RANGE_MAX) {
             cliShowArgumentRangeError("value", 1000, 2000);
             return;
+        } else if (ARMING_FLAG(ARMING_DISABLED_SERVO_TESTER)) {
+            cliPrintErrorLine("Not in the servo tester");
+            return;
         } else {
+            // An explicit motor test takes the output over from a running wizard sequence
+            motorWizardStop();
             motor_disarmed[motor_index] = motor_value;
         }
     }
@@ -4235,7 +4240,7 @@ static void cliStatus(char *cmdline)
         buildDate,
         buildTime,
         shortGitRevision,
-        FC_VERSION_TYPE
+        FC_VERSION_NAME
     );
     cliPrintLinef("GCC-%s",
         compilerVersion
@@ -4532,7 +4537,7 @@ static void cliVersion(char *cmdline)
         buildDate,
         buildTime,
         shortGitRevision,
-        FC_VERSION_TYPE
+        FC_VERSION_NAME
     );
     cliPrintLinef("# GCC-%s",
         compilerVersion
