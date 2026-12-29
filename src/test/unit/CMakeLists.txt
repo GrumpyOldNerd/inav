@@ -186,6 +186,13 @@ set_property(SOURCE mixer_battery_profile_throttle_rate_limit_unittest.cc PROPER
     "flight/mixer.c" "sensors/battery.c" "common/maths.c" "common/filter.c" "common/lulu.c")
 set_property(SOURCE mixer_battery_profile_throttle_rate_limit_unittest.cc PROPERTY definitions USE_ADC)
 
+set_property(SOURCE mixer_diff_thrust_unittest.cc PROPERTY depends
+    "flight/mixer.c" "programming/logic_condition.c" "common/maths.c" "common/filter.c" "common/lulu.c")
+set_property(SOURCE mixer_diff_thrust_unittest.cc PROPERTY definitions USE_AUTO_TRANSITION)
+
+set_property(SOURCE mixer_diff_thrust_no_transition_unittest.cc PROPERTY depends
+    "flight/mixer.c" "programming/logic_condition.c" "common/maths.c" "common/filter.c" "common/lulu.c")
+
 set_property(SOURCE pid_apa_iterm_update_unittest.cc PROPERTY depends
     "common/maths.c" "common/filter.c" "common/lulu.c")
 # pid.c is #included by the access shim so the test can see its file-static state

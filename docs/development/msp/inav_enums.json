@@ -2201,7 +2201,8 @@
                 "USE_GPS_FIX_ESTIMATION"
             ],
             "LOGIC_CONDITION_GLOBAL_FLAG_OVERRIDE_MIN_GROUND_SPEED": "(1 << 12)",
-            "LOGIC_CONDITION_GLOBAL_FLAG_DISABLE_AUTOSPEED_AIRSPEED": "(1 << 13)"
+            "LOGIC_CONDITION_GLOBAL_FLAG_DISABLE_AUTOSPEED_AIRSPEED": "(1 << 13)",
+            "LOGIC_CONDITION_GLOBAL_FLAG_OVERRIDE_DIFF_THRUST": "(1 << 14)"
         },
         "logicFlightModeOperands_e": {
             "_source": "inav/src/main/programming/logic_condition.h",
@@ -2366,7 +2367,8 @@
             "LOGIC_CONDITION_DISABLE_AUTOSPEED_AIRSPEED": "61",
             "LOGIC_CONDITION_ACTIVATE_RTH": "62",
             "LOGIC_CONDITION_ACTIVATE_LANDING": "63",
-            "LOGIC_CONDITION_LAST": "64"
+            "LOGIC_CONDITION_OVERRIDE_DIFF_THRUST": "65",
+            "LOGIC_CONDITION_LAST": "66"
         },
         "logicWaypointOperands_e": {
             "_source": "inav/src/main/programming/logic_condition.h",

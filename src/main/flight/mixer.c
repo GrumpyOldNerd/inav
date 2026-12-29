@@ -654,6 +654,91 @@ static int getReversibleMotorsThrottleDeadband(void)
     return ifMotorstopFeatureEnabled() ? reversibleMotorsConfig()->neutral : directionValue;
 }
 
+#ifdef USE_PROGRAMMING_FRAMEWORK
+#define DIFF_THRUST_MAX_DIFFERENCE  0.5f    // Between outer and inner motor, as part of the throttle range
+#define DIFF_THRUST_MIN_THROTTLE    0.2f    // Yaw does not slow down a motor below this
+#define DIFF_THRUST_SLEW_RATE       2.0f    // Per second, 0 to 100% takes 0.5s
+
+static struct {
+    rateLimitFilter_t blend;    // 0 = yaw weights of the motor mixer, 1 = differential thrust set by logic condition
+    rateLimitFilter_t amount;   // Part of DIFF_THRUST_MAX_DIFFERENCE used at full yaw
+    float largestYawWeight;
+} diffThrust;
+
+static float NOINLINE updateDiffThrustBlend(const float dT)
+{
+    // Not for motors running backward, their throttle range can be upside down
+    const bool isRequested = LOGIC_CONDITION_GLOBAL_FLAG(LOGIC_CONDITION_GLOBAL_FLAG_OVERRIDE_DIFF_THRUST) &&
+        !isMixerTransitionMixing && reversibleMotorsThrottleState == MOTOR_DIRECTION_FORWARD;
+
+    if (!STATE(AIRPLANE) || (!isRequested && diffThrust.blend.state <= 0.0f)) {
+        diffThrust.blend.state = 0.0f;
+        return 0.0f;
+    }
+
+    diffThrust.largestYawWeight = 0.0f;
+    for (int i = 0; i < motorCount; i++) {
+        if (currentMixer[i].throttle > 0.0f) {
+            diffThrust.largestYawWeight = MAX(diffThrust.largestYawWeight, fabsf(currentMixer[i].yaw));
+        }
+    }
+
+    if (diffThrust.largestYawWeight <= 0.0f) {
+        diffThrust.blend.state = 0.0f;
+        return 0.0f;
+    }
+
+    if (isRequested) {
+        // In failsafe the configured weight counts, whatever the pot says
+        const float amount = failsafeIsActive() ?
+            MIN(diffThrust.largestYawWeight, 1.0f) :
+            logicConditionValuesByType[LOGIC_CONDITION_OVERRIDE_DIFF_THRUST] / 100.0f;
+
+        if (diffThrust.blend.state <= 0.0f) {
+            diffThrust.amount.state = amount;
+        }
+        rateLimitFilterApply4(&diffThrust.amount, amount, DIFF_THRUST_SLEW_RATE, dT);
+    }
+
+    // Logic conditions can switch in flight, blending keeps that step away from the motors
+    return rateLimitFilterApply4(&diffThrust.blend, isRequested ? 1.0f : 0.0f, DIFF_THRUST_SLEW_RATE, dT);
+}
+
+/*
+ * Moves a motor from its throttle towards the speed of the inner or outer motor, by its
+ * part of the largest yaw weight. All values are parts of the throttle range above idle.
+ */
+static int NOINLINE applyDiffThrust(
+    const int motorIndex,
+    const int motorOutput,
+    const float motorThrottle,
+    const int16_t yawInput)
+{
+    if (reversibleMotorsThrottleState != MOTOR_DIRECTION_FORWARD) {
+        return motorOutput;
+    }
+
+    const float throttleRange = throttleRangeMax - throttleRangeMin;
+    const float throttle = constrainf((motorThrottle - throttleRangeMin) / throttleRange, 0.0f, 1.0f);
+    const float minThrottle = MIN(throttle, DIFF_THRUST_MIN_THROTTLE);
+
+    // Fades out below the minimum, so that no motor spins up with the throttle down
+    const float difference = DIFF_THRUST_MAX_DIFFERENCE * diffThrust.amount.state * MIN(ABS(yawInput) / 500.0f, 1.0f) *
+        (minThrottle / DIFF_THRUST_MIN_THROTTLE);
+    const float innerThrottle = MIN(MAX(throttle - difference / 2.0f, minThrottle), 1.0f - difference);
+
+    const bool isOuterMotor = -motorYawMultiplier * yawInput * currentMixer[motorIndex].yaw > 0.0f;
+    const float targetThrottle = isOuterMotor ? innerThrottle + difference : innerThrottle;
+    const float yawShare = fabsf(currentMixer[motorIndex].yaw) / diffThrust.largestYawWeight;
+    const int offset = lrintf((targetThrottle - throttle) * yawShare * diffThrust.blend.state * throttleRange);
+
+    // Roll and pitch may slow down a motor further, yaw may not. The mixer allows less than
+    // idle in failsafe, that could stop the inner motor in flight.
+    const int minOutput = throttleRangeMin + minThrottle * throttleRange;
+    return MAX(motorOutput + offset, constrain(motorOutput, throttleRangeMin, minOutput));
+}
+#endif
+
 void FAST_CODE mixTable(float dT)
 {
     static float lastMixerThrottleCommand = 1000.0f;
@@ -662,6 +747,10 @@ void FAST_CODE mixTable(float dT)
         applyTurtleModeToMotors();
         return;
     }
+#endif
+#ifdef USE_PROGRAMMING_FRAMEWORK
+    // Also with the motors stopped, so that they start with the value set by then
+    const float diffThrustBlend = updateDiffThrustBlend(dT);
 #endif
 #ifdef USE_DEV_TOOLS
     bool isDisarmed = !ARMING_FLAG(ARMED) || systemConfig()->groundTestMode;
@@ -713,6 +802,11 @@ void FAST_CODE mixTable(float dT)
         prepareAutoTransitionMotorMixState(&autoTransition);
     }
     updateTargetLiftMotorPreviewSession(&autoTransition);
+#endif
+
+#ifdef USE_PROGRAMMING_FRAMEWORK
+    const int16_t diffThrustYawInput = input[YAW];
+    input[YAW] *= 1.0f - diffThrustBlend;
 #endif
 
     // Initial mixer concept by bdoiron74 reused and optimized for Air Mode
@@ -885,6 +979,11 @@ void FAST_CODE mixTable(float dT)
             motor[i] = constrain(motorThrottle, throttleRangeMin, throttleRangeMax);
         } else {
             motor[i] = rpyMix[i] + constrain(motorThrottle, throttleMin, throttleMax);
+#ifdef USE_PROGRAMMING_FRAMEWORK
+            if (diffThrustBlend > 0.0f) {
+                motor[i] = applyDiffThrust(i, motor[i], motorThrottle, diffThrustYawInput);
+            }
+#endif
         }
 
         if (failsafeIsActive()) {
