@@ -99,7 +99,8 @@
 #endif
 
 // 72 servo mixer rules per mixer profile, see servos.h
-#if defined(STM32H7)
+// Local test build only: SITL gets 72 too, to show the H7 limit
+#if defined(STM32H7) || defined(SITL_BUILD)
 #define USE_72_SERVO_RULES
 #endif
 

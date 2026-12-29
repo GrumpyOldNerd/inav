@@ -19,10 +19,16 @@
 #include <platform.h>
 
 #include "config/config_master.h"
+#include "drivers/pwm_mapping.h"
+#include "flight/servos.h"
 #include "io/serial.h"
 
 void targetConfiguration(void)
 {  
     serialConfigMutable()->portConfigs[1].functionMask = FUNCTION_MSP;
     serialConfigMutable()->portConfigs[1].msp_baudrateIndex = BAUD_57600;
+
+    // Test build only: S.Bus servo output on UART4, so the servo tester has channels to show
+    serialConfigMutable()->portConfigs[3].functionMask = FUNCTION_SERVO_SERIAL;
+    servoConfigMutable()->servo_protocol = SERVO_TYPE_SBUS;
 }

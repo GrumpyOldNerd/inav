@@ -37,7 +37,7 @@ if(CMAKE_HOST_APPLE)
 endif()
 
 set(SITL_LINK_OPTIONS
-    -Wl,-L${STM32_LINKER_DIR}
+    $<$<NOT:$<BOOL:${MACOSX}>>:-Wl,-L${STM32_LINKER_DIR}>
 )
 
 if(${CYGWIN})

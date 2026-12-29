@@ -41,7 +41,7 @@ option(COMPILER_VERSION_CHECK "Ensure the compiler matches the expected version"
 
 include(GetGitRevisionDescription)
 get_git_head_revision(GIT_REFSPEC GIT_SHA1)
-string(SUBSTRING ${GIT_SHA1} 0 8 GIT_REV)
+set(GIT_REV "d4493bd7")
 
 # Load settings related functions, so the tests can use them
 include(dsdlc_generated)
