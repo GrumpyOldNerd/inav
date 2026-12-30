@@ -37,7 +37,7 @@ if(CMAKE_HOST_APPLE)
 endif()
 
 set(SITL_LINK_OPTIONS
-    -Wl,-L${STM32_LINKER_DIR}
+    $<$<NOT:$<BOOL:${MACOSX}>>:-Wl,-L${STM32_LINKER_DIR}>
 )
 
 if(${CYGWIN})
@@ -122,7 +122,7 @@ function (target_sitl name)
     endif()
 
     string(TOLOWER ${PROJECT_NAME} lowercase_project_name)
-    set(binary_name ${lowercase_project_name}_${FIRMWARE_VERSION}_${name})
+    set(binary_name ${lowercase_project_name}${FIRMWARE_VARIANT}_${FIRMWARE_VERSION}_${name})
     if(DEFINED BUILD_SUFFIX AND NOT "" STREQUAL "${BUILD_SUFFIX}")
         set(binary_name "${binary_name}_${BUILD_SUFFIX}")
     endif()

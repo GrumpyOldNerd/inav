@@ -125,6 +125,7 @@ for complete documentation on using JavaScript to program your flight controller
 | 60            | Trigonometry: ATan2           | Computes ATAN2 using `Operand A` as Y and `Operand B` as X with the fast approximation. Returns a signed angle in degrees in `(-180, 180]`. |
 | 62            | Activate RTH                  | While armed, activates normal return-to-home mode through the same mode selector path as RC RTH. Returns true when RTH mode is accepted. |
 | 63            | Activate Landing              | While armed with usable navigation estimates, commands a normal landing at the current position through the waypoint LAND path. This is not emergency landing. |
+| 65            | Override Differential Thrust  | Airplane only: sets the differential thrust at full yaw to `Operand A` [`0` : `100`] in percent. `100` is a difference of half the throttle range between the outer and the inner motor. In failsafe the largest yaw weight of the motor mixer is used as the percentage. No effect while reversible motors run backward and during a mixer transition. See [Mixer](Mixer.md#differential-thrust-in-flight). |
 
 ### Operands
 

@@ -93,6 +93,7 @@ bool cliMode = false;
 #include "io/flashfs.h"
 #include "io/gps.h"
 #include "io/gps_ublox.h"
+#include "io/headtracker_channel.h"
 #include "io/ledstrip.h"
 #include "io/osd.h"
 #include "io/osd/custom_elements.h"
@@ -902,7 +903,16 @@ static void cliSerial(char *cmdline)
 
     ptr = nextArg(ptr);
     if (ptr) {
-        switch (*ptr) {
+        // HEADTRACKER_SBUS names function bit 13, alone or after + or -. It is only ever
+        // added, never replaces, so a port that already has a function is refused below.
+        const char *name = ptr + (*ptr == '+' || *ptr == '-');
+        if (sl_strncasecmp(name, "HEADTRACKER_SBUS", 16) == 0 && (name[16] == '\0' || name[16] == ' ')) {
+            if (*ptr == '-') {
+                portConfig.functionMask &= ~FUNCTION_HEADTRACKER_SBUS;
+            } else {
+                portConfig.functionMask |= FUNCTION_HEADTRACKER_SBUS;
+            }
+        } else switch (*ptr) {
             case '+':
                 // Add function
                 ptr++;
@@ -963,6 +973,13 @@ static void cliSerial(char *cmdline)
         cliShowParseError();
         return;
     }
+
+#ifdef USE_HEADTRACKER
+    if ((portConfig.functionMask & FUNCTION_HEADTRACKER_SBUS) && !sbusHeadTrackerIsPortUsable(&portConfig)) {
+        cliPrintErrorLinef("HEADTRACKER_SBUS needs its own hardware UART with an RX pin and 8E2");
+        return;
+    }
+#endif
 
     const uint32_t duplicatedFunctions = serialGetDuplicatedSinglePortFunctions(&portConfig);
     // Warn rather than reject: a backup restore replays ports one at a time, so a port
@@ -3850,7 +3867,12 @@ static void cliMotor(char *cmdline)
         if (motor_value < PWM_RANGE_MIN || motor_value > PWM_RANGE_MAX) {
             cliShowArgumentRangeError("value", 1000, 2000);
             return;
+        } else if (ARMING_FLAG(ARMING_DISABLED_SERVO_TESTER)) {
+            cliPrintErrorLine("Not in the servo tester");
+            return;
         } else {
+            // An explicit motor test takes the output over from a running wizard sequence
+            motorWizardStop();
             motor_disarmed[motor_index] = motor_value;
         }
     }
@@ -4235,7 +4257,7 @@ static void cliStatus(char *cmdline)
         buildDate,
         buildTime,
         shortGitRevision,
-        FC_VERSION_TYPE
+        FC_VERSION_NAME
     );
     cliPrintLinef("GCC-%s",
         compilerVersion
@@ -4532,7 +4554,7 @@ static void cliVersion(char *cmdline)
         buildDate,
         buildTime,
         shortGitRevision,
-        FC_VERSION_TYPE
+        FC_VERSION_NAME
     );
     cliPrintLinef("# GCC-%s",
         compilerVersion

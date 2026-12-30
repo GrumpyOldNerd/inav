@@ -139,6 +139,7 @@
 #ifdef USE_MZTC
 #define PG_MZTC_CAMERA_CONFIG 1048
 #endif
+#define PG_HEADTRACKER_CHANNEL_CONFIG 1049  // Headtracker channels. Own PG so PG_HEADTRACKER_CONFIG and existing settings stay unchanged
 #define PG_SERIAL_PAD_CONFIG 1050
 #define PG_INAV_END PG_SERIAL_PAD_CONFIG
 

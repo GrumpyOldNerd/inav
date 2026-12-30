@@ -498,6 +498,12 @@ static int logicConditionCompute(
             return activateForcedLanding();
             break;
 
+        case LOGIC_CONDITION_OVERRIDE_DIFF_THRUST:
+            logicConditionValuesByType[LOGIC_CONDITION_OVERRIDE_DIFF_THRUST] = constrain(operandA, 0, 100);
+            LOGIC_CONDITION_GLOBAL_FLAG_ENABLE(LOGIC_CONDITION_GLOBAL_FLAG_OVERRIDE_DIFF_THRUST);
+            return true;
+            break;
+
         case LOGIC_CONDITION_FLIGHT_AXIS_ANGLE_OVERRIDE:
             if (operandA >= 0 && operandA <= 2) {
 

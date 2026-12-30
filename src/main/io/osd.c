@@ -929,6 +929,8 @@ static const char * osdArmingDisabledReasonMessage(void)
             return OSD_MESSAGE_STR(OSD_MSG_NO_PREARM);
         case ARMING_DISABLED_DSHOT_BEEPER:
             return OSD_MESSAGE_STR(OSD_MSG_DSHOT_BEEPER);
+        case ARMING_DISABLED_SERVO_TESTER:
+            return OSD_MESSAGE_STR(OSD_MSG_SERVO_TESTER);
 
         case ARMING_DISABLED_GEOZONE:
 #ifdef USE_GEOZONE
@@ -3556,7 +3558,7 @@ static bool osdDrawSingleElement(uint8_t item)
 
     case OSD_VERSION:
         {
-            tfp_sprintf(buff, "INAV %s", FC_VERSION_STRING);
+            tfp_sprintf(buff, "INAV %s", FC_VERSION_DISPLAY_SHORT);
             displayWrite(osdDisplayPort, elemPosX, elemPosY, buff);
             break;
         }
@@ -4873,8 +4875,8 @@ static void osdCompleteAsyncInitialization(void)
     }
 
     char string_buffer[30];
-    tfp_sprintf(string_buffer, "INAV VERSION: %s", FC_VERSION_STRING);
-    uint8_t xPos = (osdDisplayPort->cols - 19) / 2; // Automatically centre, regardless of resolution. In the case of odd number screens, bias to the left.
+    tfp_sprintf(string_buffer, "INAV %s", FC_VERSION_DISPLAY);
+    uint8_t xPos = (osdDisplayPort->cols - 28) / 2; // Automatically centre, regardless of resolution. In the case of odd number screens, bias to the left.
     displayWrite(osdDisplayPort, xPos, y++, string_buffer);
 #ifdef USE_CMS
     displayWrite(osdDisplayPort, xPos+2, y++, CMS_STARTUP_HELP_TEXT1);
@@ -5657,7 +5659,7 @@ static void osdShowHDArmScreen(void)
         armScreenRow++;
     }
 
-    tfp_sprintf(versionBuf, "INAV VERSION: %s", FC_VERSION_STRING);
+    tfp_sprintf(versionBuf, "INAV %s", FC_VERSION_DISPLAY);
     displayWrite(osdDisplayPort, (osdDisplayPort->cols - strlen(versionBuf)) / 2, armScreenRow++, versionBuf);
     armScreenRow++;
 
@@ -5776,7 +5778,7 @@ static void osdShowSDArmScreen(void)
         armScreenRow++;
     }
 
-    tfp_sprintf(versionBuf, "INAV VERSION: %s", FC_VERSION_STRING);
+    tfp_sprintf(versionBuf, "INAV %s", FC_VERSION_DISPLAY);
     displayWrite(osdDisplayPort, (osdDisplayPort->cols - strlen(versionBuf)) / 2, armScreenRow++, versionBuf);
     armScreenRow++;
 
@@ -6604,8 +6606,8 @@ void osdEraseCustomItem(uint8_t item){
 
 }
 
-#endif // OSD
-
 unsigned getCurrentLayout(void){
     return(currentLayout);
 }
+
+#endif // OSD

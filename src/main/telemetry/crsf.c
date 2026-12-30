@@ -638,8 +638,8 @@ uint8_t     0x01 (Parameter version 1)
 */
 static void crsfFrameDeviceInfo(sbuf_t *dst)
 {
-    char buff[30];
-    tfp_sprintf(buff, "%s %s: %s", FC_FIRMWARE_NAME, FC_VERSION_STRING, TARGET_BOARD_IDENTIFIER);
+    char buff[40];
+    tfp_sprintf(buff, "%s %s: %s", FC_FIRMWARE_NAME, FC_VERSION_DISPLAY_SHORT, TARGET_BOARD_IDENTIFIER);
 
     uint8_t *lengthPtr = sbufPtr(dst);
     sbufWriteU8(dst, 0);

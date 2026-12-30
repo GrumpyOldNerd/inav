@@ -100,6 +100,7 @@
 #include "flight/power_limits.h"
 #include "flight/rpm_filter.h"
 #include "flight/servos.h"
+#include "flight/servo_tester.h"
 #include "flight/ez_tune.h"
 
 #include "io/asyncfatfs/asyncfatfs.h"
@@ -114,6 +115,7 @@
 #include "io/flashfs.h"
 #include "io/gimbal_serial.h"
 #include "io/headtracker_msp.h"
+#include "io/headtracker_channel.h"
 #include "io/gps.h"
 #include "io/ledstrip.h"
 #include "io/osd.h"
@@ -362,6 +364,11 @@ void init(void)
     gvInit();
 #endif
 
+#ifdef USE_SERVO_TESTER
+    // Before the outputs are set up, which depend on it
+    servoTesterCheckBootRequest();
+#endif
+
     // Initialize servo and motor mixers
     // This needs to be called early to set up platform type correctly and count required motors & servos
     mixerConfigInit();
@@ -411,6 +418,9 @@ void init(void)
         srxl2MotorSetTelemetryRate(motorConfig()->srxl2TelemetryRate);
     }
 #endif
+#endif
+#ifdef USE_SERVO_TESTER
+    servoTesterInit();
 #endif
     systemState |= SYSTEM_STATE_MOTORS_READY;
 
@@ -810,6 +820,7 @@ void init(void)
 
 #ifdef USE_HEADTRACKER
     headTrackerCommonInit();
+    channelHeadTrackerInit();
 #ifdef USE_HEADTRACKER_SERIAL
     // Needs to be called after gimbalSerialInit
     gimbalSerialHeadTrackerInit();
