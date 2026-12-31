@@ -24,7 +24,7 @@
 #define FC_FIRMWARE_NAME "INAV"
 // Shown instead of the number wherever a pilot reads the version. This is no release of the INAV project.
 // No apostrophe in the next two: that character is the VTX power symbol in the OSD font.
-#define FC_VERSION_NAME "Grumpy's Unofficial Beta 1.5"
+#define FC_VERSION_NAME "Grumpy's Unofficial Beta 1.5.4"
 #define FC_VERSION_DISPLAY "GRUMPYS UNOFFICIAL BETA"
 #define FC_VERSION_DISPLAY_SHORT "GRUMPYS BETA"
 
