@@ -477,6 +477,7 @@ When the MSP JSON specification changes, bump `msp_messages.json` version:
 [8762 - MSP2_INAV_SERVO_TESTER](#msp2_inav_servo_tester)  
 [8763 - MSP2_INAV_SET_SERVO_TESTER](#msp2_inav_set_servo_tester)  
 [8764 - MSP2_INAV_SERVO_TESTER_REBOOT](#msp2_inav_servo_tester_reboot)  
+[8765 - MSP2_INAV_SET_ARMING_DISABLED](#msp2_inav_set_arming_disabled)  
 [8768 - MSP2_MZTC_CONFIG](#msp2_mztc_config)  
 [8769 - MSP2_MZTC_STATUS](#msp2_mztc_status)  
 [8770 - MSP2_SET_MZTC_CONFIG](#msp2_set_mztc_config)  
@@ -539,7 +540,7 @@ When the MSP JSON specification changes, bump `msp_messages.json` version:
 | `boardIdentifier` | `char[4]` | 4 | - | 4-character UPPER CASE board identifier (`TARGET_BOARD_IDENTIFIER`) |
 | `hardwareRevision` | `uint16_t` | 2 | - | Hardware revision number. 0 if not detected (`USE_HARDWARE_REVISION_DETECTION`) |
 | `osdSupport` | `uint8_t` | 1 | - | OSD chip type: 0=None, 2=Onboard (`USE_OSD`). INAV does not support slave OSD (1) |
-| `commCapabilities` | `uint8_t` | 1 | Bitmask | Bitmask: Communication capabilities: Bit 0=VCP support (`USE_VCP`), Bit 1=SoftSerial support (`USE_SOFTSERIAL1`/`2`), Bit 2=Compass orientation detected during calibration (`USE_MAG_CALIBRATION_ORIENTATION`), Bit 3=Board cannot run the servo tester in any build (`SERVO_TESTER_UNSUPPORTED`), Bit 4=This build is the servo tester only (`SERVO_TESTER_ONLY`) |
+| `commCapabilities` | `uint8_t` | 1 | Bitmask | Bitmask: Communication capabilities: Bit 0=VCP support (`USE_VCP`), Bit 1=SoftSerial support (`USE_SOFTSERIAL1`/`2`), Bit 2=Compass orientation detected during calibration (`USE_MAG_CALIBRATION_ORIENTATION`), Bit 3=Board cannot run the servo tester in any build (`SERVO_TESTER_UNSUPPORTED`), Bit 4=This build is the servo tester only (`SERVO_TESTER_ONLY`), Bit 5=`MSP2_INAV_SET_ARMING_DISABLED` is supported |
 | `targetNameLength` | `uint8_t` | 1 | - | Length of the target name string that follows |
 | `targetName` | `char[]` | array | - | Target name string (e.g., "MATEKF405"). Length given by previous field |
 
@@ -5103,6 +5104,18 @@ When the MSP JSON specification changes, bump `msp_messages.json` version:
 **Reply Payload:** **None**  
 
 **Notes:** Requires USE_SERVO_TESTER. Returns an error when armed or when a payload is sent. Like `MSP_REBOOT`, the board resets after the reply. The tester lasts until the next reset or power cycle and changes no stored setting. While it runs, arming is refused on every path including emergency arming and the logic condition override (arming flag `ARMING_DISABLED_SERVO_TESTER`), and `MSP_SET_MOTOR`, the CLI command `motor` and the SRXL2 throttle calibration are refused.
+
+## <a id="msp2_inav_set_arming_disabled"></a>`MSP2_INAV_SET_ARMING_DISABLED (8765 / 0x223d)`
+**Description:** Blocks arming while the Configurator is connected, or releases it.  
+  
+**Request Payload:**
+|Field|C Type|Size (Bytes)|Description|
+|---|---|---|---|
+| `disabled` | `uint8_t` | 1 | 1 blocks arming, 0 releases it. |
+
+**Reply Payload:** **None**  
+
+**Notes:** Sent by the Configurator after connecting and before disconnecting. Blocks every way to arm including emergency arming, turtle mode and the logic condition override (arming flag `ARMING_DISABLED_CONFIGURATOR`). Blocking is refused with an error while armed and for 5 s after a disarm, so that an aircraft disarmed by accident in flight can arm again. It is not remembered; the Configurator repeats it. There is no timeout: after a lost connection the block stays until it is released or the board resets. After the release the flag clears once the arm switch is off and the throttle is low. Returns an error as well unless the payload is exactly one byte. Not available in a `SERVO_TESTER_ONLY` build, see `commCapabilities` in `MSP_BOARD_INFO`.
 
 ## <a id="msp2_mztc_config"></a>`MSP2_MZTC_CONFIG (8768 / 0x2240)`
 **Description:** Reads the MassZero thermal camera configuration.  

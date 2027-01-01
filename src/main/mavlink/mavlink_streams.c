@@ -1325,7 +1325,7 @@ static void mavlinkBuildArmingDisabledText(char *text, size_t size, uint32_t dis
     strncpy(text, "Arming disabled:", size - 1);
     text[size - 1] = '\0';
     size_t pos = strlen(text);
-    for (unsigned bit = 6; bit <= 30 && pos < size - 1; bit++) {
+    for (unsigned bit = 6; bit <= 31 && pos < size - 1; bit++) {
         if (!(disableFlags & (1U << bit))) {
             continue;
         }

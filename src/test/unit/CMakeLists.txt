@@ -21,6 +21,11 @@ set_property(SOURCE adsb_unittest.cc PROPERTY extra_includes "../../lib/main/MAV
 set_property(SOURCE alignsensor_unittest.cc PROPERTY depends
     "common/maths.c" "sensors/boardalignment.c")
 
+set_property(SOURCE arming_lock_unittest.cc PROPERTY depends "fc/runtime_config.c")
+set_property(SOURCE arming_lock_unittest.cc PROPERTY extra_sources
+    "../test/unit/arming_lock_access.c")
+set_property(SOURCE arming_lock_unittest.cc PROPERTY definitions USE_DSHOT USE_PROGRAMMING_FRAMEWORK)
+
 set_property(SOURCE baro_bmp388_unittest.cc PROPERTY depends "drivers/barometer/barometer_bmp388.c")
 set_property(SOURCE baro_bmp388_unittest.cc PROPERTY definitions USE_BARO_BMP388)
 
@@ -310,12 +315,14 @@ foreach(source ${TEST_PROGRAMS})
     unit_test(${source})
 endforeach()
 
-# Exercise real IMU frame changes without linking unrelated IMU sensor tasks.
-target_compile_options(pitotmeter_virtual_validity_unittest PRIVATE -ffunction-sections -fdata-sections)
-if(APPLE)
-    target_link_options(pitotmeter_virtual_validity_unittest PRIVATE -Wl,-dead_strip)
-else()
-    target_link_options(pitotmeter_virtual_validity_unittest PRIVATE -Wl,--gc-sections)
-endif()
+# Link only the functions under test: the real IMU without its sensor tasks, the real arming code without the rest of fc_core.c.
+foreach(name pitotmeter_virtual_validity_unittest arming_lock_unittest)
+    target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+    if(APPLE)
+        target_link_options(${name} PRIVATE -Wl,-dead_strip)
+    else()
+        target_link_options(${name} PRIVATE -Wl,--gc-sections)
+    endif()
+endforeach()
 
 add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND} DEPENDS ${test_targets})

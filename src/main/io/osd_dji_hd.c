@@ -519,6 +519,11 @@ static char * osdArmingDisabledReasonMessage(void)
             return OSD_MESSAGE_STR("MOTOR BEEPER ACTIVE");
         case ARMING_DISABLED_SERVO_TESTER:
             return OSD_MESSAGE_STR("SERVO TESTER");
+        case ARMING_DISABLED_CONFIGURATOR:
+            if (IS_RC_MODE_ACTIVE(BOXARM)) {
+                return OSD_MESSAGE_STR("DISARM!");
+            }
+            return throttleStickIsLow() ? OSD_MESSAGE_STR("CONFIGURATOR") : OSD_MESSAGE_STR("THROTTLE!");
             // Cases without message
         case ARMING_DISABLED_GEOZONE:
 #ifdef USE_GEOZONE

@@ -931,6 +931,12 @@ static const char * osdArmingDisabledReasonMessage(void)
             return OSD_MESSAGE_STR(OSD_MSG_DSHOT_BEEPER);
         case ARMING_DISABLED_SERVO_TESTER:
             return OSD_MESSAGE_STR(OSD_MSG_SERVO_TESTER);
+        case ARMING_DISABLED_CONFIGURATOR:
+            // The switch and the throttle first: they keep the lock set after its release
+            if (IS_RC_MODE_ACTIVE(BOXARM)) {
+                return OSD_MESSAGE_STR(OSD_MSG_DISARM_1ST);
+            }
+            return throttleStickIsLow() ? OSD_MESSAGE_STR(OSD_MSG_CONFIGURATOR) : OSD_MESSAGE_STR(OSD_MSG_THROTTLE_NOT_LOW);
 
         case ARMING_DISABLED_GEOZONE:
 #ifdef USE_GEOZONE

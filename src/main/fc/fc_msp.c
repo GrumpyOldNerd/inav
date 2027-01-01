@@ -571,6 +571,7 @@ static bool mspFcProcessOutCommand(uint16_t cmdMSP, sbuf_t *dst, mspPostProcessF
         // magnetometer calibration (USE_MAG_CALIBRATION_ORIENTATION)
         // Bit 3: 1 iff the board cannot run the servo tester, in any build
         // Bit 4: 1 iff this build is the servo tester only
+        // Bit 5: 1 iff MSP2_INAV_SET_ARMING_DISABLED is supported
         uint8_t capabilities = 0;
 #ifdef USE_VCP
         capabilities |= 1 << 0;
@@ -586,6 +587,8 @@ static bool mspFcProcessOutCommand(uint16_t cmdMSP, sbuf_t *dst, mspPostProcessF
 #endif
 #ifdef SERVO_TESTER_ONLY
         capabilities |= 1 << 4;
+#else
+        capabilities |= 1 << 5;
 #endif
         sbufWriteU8(dst, capabilities);
 
@@ -4432,6 +4435,12 @@ static mspResult_e mspFcProcessInCommand(uint16_t cmdMSP, sbuf_t *src)
             if (sbufReadU8Safe(&arm, src) && arm <= 1 && fcSetArmState(arm)) {
                 break;
             }
+        }
+        return MSP_RESULT_ERROR;
+
+    case MSP2_INAV_SET_ARMING_DISABLED:
+        if (dataSize == 1 && fcSetConfiguratorLock(sbufReadU8(src))) {
+            break;
         }
         return MSP_RESULT_ERROR;
 

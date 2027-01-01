@@ -40,6 +40,7 @@ void disarm(disarmReason_e disarmReason);
 timeUs_t getLastDisarmTimeUs(void);
 void tryArm(void);
 bool fcSetArmState(bool arm);
+bool fcSetConfiguratorLock(bool locked);
 disarmReason_e getDisarmReason(void);
 
 bool emergencyArmingUpdate(bool armingSwitchIsOn, bool forceArm);

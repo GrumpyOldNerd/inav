@@ -6,6 +6,9 @@ When armed, the aircraft is ready to fly and the motors will spin when throttle 
 
 Arming and disarming is done using a switch, set up on the modes page.  (NOTE: Stick arming was removed in INAV 2.2)
 
+**CONNECTED TO THE CONFIGURATOR:**
+The flight controller does not arm while a Configurator that supports this lock is connected. The OSD shows `LOCKED BY CONFIGURATOR`, the CLI command `status` lists `CONFIGURATOR`. Motors and servos can still be tested in the Outputs tab. An aircraft that is armed already stays armed. It is locked no sooner than 5 seconds after the disarm, so you can arm again after an accidental disarm in flight. `Disconnect` releases the lock. Switch the arm switch off and lower the throttle afterwards, then arm as usual. If the connection is lost without `Disconnect`, for example because the cable was pulled, the lock stays until you connect and disconnect again or power cycle the flight controller.
+
 **YAW STICK ARMING OVERRIDE:**
 Arming is disabled when Nav modes are configured and no GPS lock is available or if a WP mission is loaded but the first WP is farther than the `nav_wp_safe_distance` setting. This Arming block can be bypassed if need be by setting `nav_extra_arming_safety` to `ALLOW_BYPASS` and moving the Yaw stick to the high position when the Arm switch is used. This bypasses GPS Arm blocking pre INAV 4.0.0 and both GPS and "First WP too far" Arm blocking from INAV 4.0.0.
 

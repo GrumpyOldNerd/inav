@@ -2,7 +2,7 @@
     "version": {
         "major": 2,
         "minor": 2,
-        "patch": 0
+        "patch": 1
     },
     "messages": {
         "MSP_API_VERSION": {
@@ -111,7 +111,7 @@
                     {
                         "name": "commCapabilities",
                         "ctype": "uint8_t",
-                        "desc": "Bitmask: Communication capabilities: Bit 0=VCP support (`USE_VCP`), Bit 1=SoftSerial support (`USE_SOFTSERIAL1`/`2`), Bit 2=Compass orientation detected during calibration (`USE_MAG_CALIBRATION_ORIENTATION`), Bit 3=Board cannot run the servo tester in any build (`SERVO_TESTER_UNSUPPORTED`), Bit 4=This build is the servo tester only (`SERVO_TESTER_ONLY`)",
+                        "desc": "Bitmask: Communication capabilities: Bit 0=VCP support (`USE_VCP`), Bit 1=SoftSerial support (`USE_SOFTSERIAL1`/`2`), Bit 2=Compass orientation detected during calibration (`USE_MAG_CALIBRATION_ORIENTATION`), Bit 3=Board cannot run the servo tester in any build (`SERVO_TESTER_UNSUPPORTED`), Bit 4=This build is the servo tester only (`SERVO_TESTER_ONLY`), Bit 5=`MSP2_INAV_SET_ARMING_DISABLED` is supported",
                         "units": "Bitmask",
                         "bitmask": true
                     },
@@ -12480,6 +12480,23 @@
             "reply": null,
             "notes": "Requires USE_SERVO_TESTER. Returns an error when armed or when a payload is sent. Like `MSP_REBOOT`, the board resets after the reply. The tester lasts until the next reset or power cycle and changes no stored setting. While it runs, arming is refused on every path including emergency arming and the logic condition override (arming flag `ARMING_DISABLED_SERVO_TESTER`), and `MSP_SET_MOTOR`, the CLI command `motor` and the SRXL2 throttle calibration are refused.",
             "description": "Reboots the board into the servo tester."
+        },
+        "MSP2_INAV_SET_ARMING_DISABLED": {
+            "code": 8765,
+            "mspv": 2,
+            "request": {
+                "payload": [
+                    {
+                        "name": "disabled",
+                        "ctype": "uint8_t",
+                        "desc": "1 blocks arming, 0 releases it.",
+                        "units": ""
+                    }
+                ]
+            },
+            "reply": null,
+            "notes": "Sent by the Configurator after connecting and before disconnecting. Blocks every way to arm including emergency arming, turtle mode and the logic condition override (arming flag `ARMING_DISABLED_CONFIGURATOR`). Blocking is refused with an error while armed and for 5 s after a disarm, so that an aircraft disarmed by accident in flight can arm again. It is not remembered; the Configurator repeats it. There is no timeout: after a lost connection the block stays until it is released or the board resets. After the release the flag clears once the arm switch is off and the throttle is low. Returns an error as well unless the payload is exactly one byte. Not available in a `SERVO_TESTER_ONLY` build, see `commCapabilities` in `MSP_BOARD_INFO`.",
+            "description": "Blocks arming while the Configurator is connected, or releases it."
         }
     }
 }

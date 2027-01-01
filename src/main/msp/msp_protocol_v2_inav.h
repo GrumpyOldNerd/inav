@@ -185,3 +185,4 @@
 #define MSP2_INAV_SERVO_TESTER                  0x223A  //out message  servo tester state and the outputs it drives
 #define MSP2_INAV_SET_SERVO_TESTER              0x223B  //in message   set tester pulses; payload: repeated U8 channel, U16 pulse (us, 0 = off)
 #define MSP2_INAV_SERVO_TESTER_REBOOT           0x223C  //in message   reboot into the servo tester, disarmed only; payload: none
+#define MSP2_INAV_SET_ARMING_DISABLED           0x223D  //in message   block arming while the Configurator is connected; payload: U8 1 = block, 0 = release

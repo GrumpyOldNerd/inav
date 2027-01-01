@@ -135,6 +135,8 @@ timeMs_t emergRearmStabiliseTimeout = 0;
 static bool prearmWasReset = false; // Prearm must be reset (RC Mode not active) before arming is possible
 static timeMs_t prearmActivationTime = 0;
 
+static bool configuratorLock = false; // Set and released by the Configurator. No timeout: a lost connection keeps it until the next reset
+
 static bool isAccRequired(void) {
     return isModeActivationConditionPresent(BOXNAVPOSHOLD) ||
         isModeActivationConditionPresent(BOXNAVRTH) ||
@@ -381,6 +383,15 @@ static void updateArmingStatus(void)
             DISABLE_ARMING_FLAG(ARMING_DISABLED_LANDING_DETECTED);
         }
 
+        /* CHECK: Configurator connected */
+        if (configuratorLock) {
+            ENABLE_ARMING_FLAG(ARMING_DISABLED_CONFIGURATOR);
+        } else if (!IS_RC_MODE_ACTIVE(BOXARM) && throttleStickIsLow()) {
+            // Not before the pilot is back at the start, or the release itself would arm: by throttle with
+            // fixed_wing_auto_arm, by a switch that is still on with turtle or the logic condition override
+            DISABLE_ARMING_FLAG(ARMING_DISABLED_CONFIGURATOR);
+        }
+
         /* CHECK: Arming switch */
         // If arming is disabled and the ARM switch is on
         // Note that this should be last check so all other blockers could be cleared correctly
@@ -612,8 +623,14 @@ void tryArm(void)
         return;
     }
 
+    // Ahead of turtle, emergency arming and the logic condition override, which all get past arming flags.
+    // Switch flips made under the lock do not count towards emergency arming
+    if (ARMING_FLAG(ARMING_DISABLED_CONFIGURATOR)) {
+        beeperConfirmationBeeps(1);
+        return;
+    }
+
 #ifdef USE_SERVO_TESTER
-    // Ahead of turtle, emergency arming and the logic condition override, which all get past arming flags
     if (isServoTesterActive()) {
         beeperConfirmationBeeps(1);
         return;
@@ -702,6 +719,21 @@ bool fcSetArmState(bool arm)
     }
 
     return (ARMING_FLAG(ARMED) != 0) == arm;
+}
+
+// Takes effect with the next updateArmingStatus(). Refused while armed and for 5s after any disarm, which may have
+// been an accident in flight, and not remembered: the Configurator repeats it.
+bool fcSetConfiguratorLock(bool locked)
+{
+    const bool justDisarmed = lastDisarmReason != DISARM_NONE &&
+        millis() <= US2MS(lastDisarmTimeUs) + EMERGENCY_INFLIGHT_REARM_TIME_WINDOW_MS;
+
+    if (locked && (ARMING_FLAG(ARMED) || justDisarmed)) {
+        return false;
+    }
+
+    configuratorLock = locked;
+    return true;
 }
 
 #define TELEMETRY_FUNCTION_MASK (FUNCTION_TELEMETRY_HOTT | FUNCTION_TELEMETRY_SMARTPORT | FUNCTION_TELEMETRY_LTM | FUNCTION_TELEMETRY_MAVLINK | FUNCTION_TELEMETRY_IBUS)
